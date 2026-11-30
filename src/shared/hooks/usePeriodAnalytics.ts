@@ -21,7 +21,13 @@ function daysInclusive(start: string, end: string): number {
 }
 
 /** Normalised period + which series granularity to use for it. */
-export function resolvePeriod(range: AnalyticsPeriod, today: string = clinicToday()) {
+export function resolvePeriod(input: AnalyticsPeriod, today: string = clinicToday()) {
+  // Nothing exists in the future: a start/end after today is clamped to today, otherwise the
+  // monthly chart (last 24 months ending at `end`) would show only empty future months.
+  const range: AnalyticsPeriod = {
+    startDate: input.startDate && input.startDate > today ? today : input.startDate,
+    endDate: input.endDate && input.endDate > today ? today : input.endDate,
+  };
   const open = !range.startDate && !range.endDate;
   const startDate = open ? ALL_TIME_START : range.startDate;
   const endDate = range.endDate ?? today;
