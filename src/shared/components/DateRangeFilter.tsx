@@ -69,6 +69,7 @@ interface Props extends DateRange {
 export function DateRangeFilter({ startDate, endDate, onChange }: Props) {
   const detected = detectPreset({ startDate, endDate });
   const preset = detected;
+  const today = clinicToday();
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -98,7 +99,7 @@ export function DateRangeFilter({ startDate, endDate, onChange }: Props) {
           placeholder="Dan"
           className="w-[140px] h-8 text-xs border-none bg-transparent shadow-none"
           value={startDate || ''}
-          max={endDate || undefined}
+          max={endDate && endDate < today ? endDate : today}
           onChange={(v) => onChange({ startDate: v || undefined, endDate })}
         />
         <span className="text-muted-foreground text-xs">—</span>
@@ -108,6 +109,7 @@ export function DateRangeFilter({ startDate, endDate, onChange }: Props) {
           className="w-[140px] h-8 text-xs border-none bg-transparent shadow-none"
           value={endDate || ''}
           min={startDate || undefined}
+          max={today}
           onChange={(v) => onChange({ startDate, endDate: v || undefined })}
         />
       </div>
