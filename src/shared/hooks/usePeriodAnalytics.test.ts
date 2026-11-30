@@ -22,4 +22,14 @@ describe('resolvePeriod', () => {
     expect(r.daily).toBe(false);
     expect(r.period.startDate).toBe(ALL_TIME_START);
   });
+
+  it('a future end date is clamped to today (no empty future months)', () => {
+    const r = resolvePeriod({ startDate: '2026-11-01', endDate: '2029-01-31' }, TODAY);
+    expect(r.end).toBe(TODAY);
+    expect(r.period.endDate).toBe(TODAY);
+    expect(r.daily).toBe(true);
+    const future = resolvePeriod({ startDate: '2028-01-01', endDate: '2028-12-31' }, TODAY);
+    expect(future.start).toBe(TODAY);
+    expect(future.end).toBe(TODAY);
+  });
 });
