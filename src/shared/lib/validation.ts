@@ -25,12 +25,10 @@ export const PatientSchema = z.object({
   notes: z.string().optional(),
 });
 
-/** Quick-create / edit dialog: one "Ism Familya" input + birth year (stored as age). */
+/** Quick-create / edit dialog: separate Familiya and Ism inputs + birth year (stored as age). */
 export const PatientDialogSchema = z.object({
-  fullName: z
-    .string()
-    .trim()
-    .refine((v) => v.split(/\s+/).filter(Boolean).length >= 2, 'Ism va familiyani kiriting'),
+  lastName: z.string().trim().min(1, 'Familiya kiritilishi shart'),
+  firstName: z.string().trim().min(1, 'Ism kiritilishi shart'),
   phone: phoneSchema,
   birthYear: z.preprocess(
     (val) => (val === '' || val === null || val === undefined ? undefined : Number(val)),

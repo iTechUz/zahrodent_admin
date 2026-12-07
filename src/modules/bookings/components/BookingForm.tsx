@@ -63,6 +63,21 @@ export function pastBookingTimeError(
   return past ? PAST_BOOKING_TIME_ERROR : null;
 }
 
+/**
+ * Doctor to select when a patient is picked: the patient's assigned doctor (set in the Bemorlar form),
+ * if that doctor is still in the list. A doctor that came from a clicked calendar slot is kept.
+ */
+export function assignedDoctorFor(
+  patientId: string,
+  patients: Pick<Patient, 'id' | 'assignedDoctorId'>[],
+  doctors: Pick<Doctor, 'id'>[],
+  slotDoctorId?: string,
+): string | null {
+  if (slotDoctorId) return null;
+  const doctorId = patients.find((p) => p.id === patientId)?.assignedDoctorId;
+  return doctorId && doctors.some((d) => d.id === doctorId) ? doctorId : null;
+}
+
 /** Cancelling an existing booking through the edit form must collect a reason first (backend requires statusReason). */
 export function needsCancelReason(editing: Pick<Booking, 'status'> | null, nextStatus: BookingStatus): boolean {
   return !!editing && editing.status !== 'cancelled' && nextStatus === 'cancelled';
@@ -130,6 +145,11 @@ export const BookingForm = ({
   const [watchedDate, watchedStatus] = form.watch(['date', 'status']);
   // "now" is the lower bound only for an active booking on today's date
   const minTime = watchedDate === today && ACTIVE_STATUSES.includes(watchedStatus) ? nowTime : undefined;
+  const pickPatient = (patientId: string) => {
+    form.setValue('patientId', patientId, { shouldValidate: form.formState.isSubmitted });
+    const doctorId = assignedDoctorFor(patientId, patients, doctors, editing ? undefined : prefill?.doctorId);
+    if (doctorId) form.setValue('doctorId', doctorId, { shouldValidate: form.formState.isSubmitted });
+  };
   // cancelling via the edit form needs a reason (backend: statusReason required) → ask before saving
   const [pendingCancel, setPendingCancel] = useState<BookingFormValues | null>(null);
   useEffect(() => {
@@ -173,7 +193,7 @@ export const BookingForm = ({
                     <SearchableSelect
                       options={patients.map(p => ({ value: p.id, label: `${p.firstName} ${p.lastName} (${p.phone})` }))}
                       value={field.value}
-                      onValueChange={field.onChange}
+                      onValueChange={pickPatient}
                       placeholder="Bemorni tanlang"
                       emptyText="Bemor topilmadi. Avval «Bemorlar» bo'limida qo'shing."
                     />

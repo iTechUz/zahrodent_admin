@@ -24,7 +24,8 @@ type PatientDialogValues = z.infer<typeof PatientDialogSchema>;
 type PatientDialogInput = z.input<typeof PatientDialogSchema>;
 
 const emptyValues = (): PatientDialogInput => ({
-  fullName: '',
+  lastName: '',
+  firstName: '',
   phone: '',
   birthYear: '',
   workplace: '',
@@ -68,7 +69,8 @@ export const PatientForm = ({ open, onOpenChange, editing, onSave, isPending = f
   useEffect(() => {
     if (editing) {
       form.reset({
-        fullName: `${editing.firstName} ${editing.lastName}`.trim(),
+        lastName: editing.lastName,
+        firstName: editing.firstName,
         phone: editing.phone,
         birthYear: patientBirthYear(editing) ?? '',
         workplace: editing.workplace || '',
@@ -83,14 +85,9 @@ export const PatientForm = ({ open, onOpenChange, editing, onSave, isPending = f
   }, [editing, form, open, assignedDoctorId]);
 
   const handleSubmit = (values: PatientDialogValues) => {
-    const { fullName, birthYear, ...rest } = values;
-    const [firstName, ...lastParts] = fullName.split(/\s+/);
-    const unchanged =
-      editing && fullName === `${editing.firstName} ${editing.lastName}`.trim();
+    const { birthYear, ...rest } = values;
     onSave({
       ...rest,
-      firstName: unchanged ? editing.firstName : firstName,
-      lastName: unchanged ? editing.lastName : lastParts.join(' '),
       // age stays for backends/readers that still use it; birthYear is the source of truth
       age: new Date().getFullYear() - birthYear,
       birthYear,
@@ -108,12 +105,25 @@ export const PatientForm = ({ open, onOpenChange, editing, onSave, isPending = f
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
-                name="fullName"
+                name="lastName"
                 render={({ field }) => (
-                  <FormItem className="col-span-2">
-                    <FormLabel>Ism familya *</FormLabel>
+                  <FormItem>
+                    <FormLabel>Familiya *</FormLabel>
                     <FormControl>
-                      <Input placeholder="Masalan: Ali Valiyev" {...field} />
+                      <Input placeholder="Valiyev" autoComplete="off" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="firstName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Ism *</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Ali" autoComplete="off" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

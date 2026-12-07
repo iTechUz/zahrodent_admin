@@ -1,4 +1,4 @@
-import { PAST_BOOKING_DATE_ERROR, PAST_BOOKING_TIME_ERROR, needsCancelReason, pastBookingDateError, pastBookingTimeError } from './BookingForm';
+import { PAST_BOOKING_DATE_ERROR, PAST_BOOKING_TIME_ERROR, assignedDoctorFor, needsCancelReason, pastBookingDateError, pastBookingTimeError } from './BookingForm';
 import { BookingSchema } from '@/shared/lib/validation';
 
 describe('pastBookingDateError', () => {
@@ -68,5 +68,23 @@ describe('pastBookingTimeError', () => {
     expect(pastBookingTimeError(v(today, '09:00'), editing, today, now)).toBeNull();
     expect(pastBookingTimeError(v(today, '10:00'), editing, today, now)).toBe(PAST_BOOKING_TIME_ERROR);
     expect(pastBookingTimeError(v('2026-06-10', '09:00'), editing, today, now)).toBe(PAST_BOOKING_TIME_ERROR);
+  });
+});
+
+describe('assignedDoctorFor', () => {
+  const patients = [{ id: 'p1', assignedDoctorId: 'd1' }, { id: 'p2', assignedDoctorId: null }, { id: 'p3', assignedDoctorId: 'gone' }];
+  const doctors = [{ id: 'd1' }, { id: 'd2' }];
+
+  it("selects the patient's assigned doctor", () => {
+    expect(assignedDoctorFor('p1', patients, doctors)).toBe('d1');
+  });
+
+  it('nothing when the patient has no doctor or that doctor is not in the list', () => {
+    expect(assignedDoctorFor('p2', patients, doctors)).toBeNull();
+    expect(assignedDoctorFor('p3', patients, doctors)).toBeNull();
+  });
+
+  it('keeps the doctor of a clicked calendar slot', () => {
+    expect(assignedDoctorFor('p1', patients, doctors, 'd2')).toBeNull();
   });
 });
