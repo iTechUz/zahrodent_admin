@@ -1,4 +1,4 @@
-import { PAST_BOOKING_DATE_ERROR, findPatientMatch, needsCancelReason, pastBookingDateError } from './BookingForm';
+import { PAST_BOOKING_DATE_ERROR, PAST_BOOKING_TIME_ERROR, findPatientMatch, needsCancelReason, pastBookingDateError, pastBookingTimeError } from './BookingForm';
 import { makeBookingFormSchema } from '@/shared/lib/validation';
 
 describe('pastBookingDateError', () => {
@@ -63,5 +63,33 @@ describe('makeBookingFormSchema', () => {
   it('edit: the patient is required instead', () => {
     expect(makeBookingFormSchema(true).safeParse(base).success).toBe(false);
     expect(makeBookingFormSchema(true).safeParse({ ...base, patientId: 'p1' }).success).toBe(true);
+  });
+});
+
+describe('pastBookingTimeError', () => {
+  const today = '2026-06-17';
+  const now = '11:30';
+  const v = (date: string, time: string, status: 'pending' | 'confirmed' | 'completed' = 'pending') => ({ date, time, status });
+
+  it('rejects a new active booking earlier today', () => {
+    expect(pastBookingTimeError(v(today, '11:00'), null, today, now)).toBe(PAST_BOOKING_TIME_ERROR);
+    expect(pastBookingTimeError(v(today, '11:25', 'confirmed'), null, today, now)).toBe(PAST_BOOKING_TIME_ERROR);
+  });
+
+  it('allows now and later today, and future dates', () => {
+    expect(pastBookingTimeError(v(today, '11:30'), null, today, now)).toBeNull();
+    expect(pastBookingTimeError(v(today, '15:00'), null, today, now)).toBeNull();
+    expect(pastBookingTimeError(v('2026-06-18', '08:00'), null, today, now)).toBeNull();
+  });
+
+  it('ignores non-active statuses (like the backend)', () => {
+    expect(pastBookingTimeError(v(today, '09:00', 'completed'), null, today, now)).toBeNull();
+  });
+
+  it('editing: unchanged past date/time is fine, moving into the past is not', () => {
+    const editing = { date: today, time: '09:00' };
+    expect(pastBookingTimeError(v(today, '09:00'), editing, today, now)).toBeNull();
+    expect(pastBookingTimeError(v(today, '10:00'), editing, today, now)).toBe(PAST_BOOKING_TIME_ERROR);
+    expect(pastBookingTimeError(v('2026-06-10', '09:00'), editing, today, now)).toBe(PAST_BOOKING_TIME_ERROR);
   });
 });
