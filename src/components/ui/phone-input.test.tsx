@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { PhoneInput, normalizePhoneChunk } from './phone-input';
+import { PhoneInput, clampPhoneCaret, normalizePhoneChunk } from './phone-input';
 
 function type(input: HTMLInputElement, value: string) {
   fireEvent.input(input, { target: { value } });
@@ -79,5 +79,23 @@ describe('PhoneInput', () => {
     expect(normalizePhoneChunk('+998 33 111 22 33')).toBe('331112233');
     expect(normalizePhoneChunk('99833')).toBe('99833');
     expect(normalizePhoneChunk('9')).toBe('9');
+  });
+});
+
+describe('clampPhoneCaret', () => {
+  it('empty number: the caret goes right after the "+998 " prefix', () => {
+    expect(clampPhoneCaret('+998 __ ___ __ __', 17)).toBe(5); // clicked at the end
+    expect(clampPhoneCaret('+998 __ ___ __ __', 10)).toBe(5); // clicked in the middle
+    expect(clampPhoneCaret('+998 __ ___ __ __', 2)).toBe(5); // clicked inside the prefix
+  });
+
+  it('partly typed: no further than the typed digits', () => {
+    expect(clampPhoneCaret('+998 90 1__ __ __', 17)).toBe(9);
+    expect(clampPhoneCaret('+998 90 ___ __ __', 12)).toBe(8);
+  });
+
+  it('a caret within the typed digits stays (editing)', () => {
+    expect(clampPhoneCaret('+998 90 123 45 67', 7)).toBe(7);
+    expect(clampPhoneCaret('+998 90 123 45 67', 17)).toBe(17);
   });
 });

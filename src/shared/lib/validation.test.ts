@@ -89,7 +89,7 @@ describe('PatientSchema', () => {
 });
 
 describe('PatientDialogSchema (quick create)', () => {
-  const ok = { fullName: 'Ali Valiyev', phone: '+998901112233', birthYear: '1995', workplace: 'IT' };
+  const ok = { lastName: 'Valiyev', firstName: 'Ali', phone: '+998901112233', birthYear: '1995', workplace: 'IT' };
 
   it('accepts only the 4 base fields', () => {
     const r = PatientDialogSchema.parse(ok);
@@ -97,8 +97,10 @@ describe('PatientDialogSchema (quick create)', () => {
     expect(r.source).toBe('walk-in');
   });
 
-  it('needs both name and surname in one input', () => {
-    expect(firstError(PatientDialogSchema.safeParse({ ...ok, fullName: 'Ali' }))).toBe('Ism va familiyani kiriting');
+  it('needs both Familiya and Ism (separate inputs, trimmed)', () => {
+    expect(firstError(PatientDialogSchema.safeParse({ ...ok, lastName: '  ' }))).toBe('Familiya kiritilishi shart');
+    expect(firstError(PatientDialogSchema.safeParse({ ...ok, firstName: '' }))).toBe('Ism kiritilishi shart');
+    expect(PatientDialogSchema.parse({ ...ok, lastName: ' Valiyev ', firstName: ' Ali ' })).toMatchObject({ lastName: 'Valiyev', firstName: 'Ali' });
   });
 
   it('rejects a future or too old birth year', () => {
