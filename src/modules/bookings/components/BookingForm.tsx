@@ -27,6 +27,7 @@ import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Service } from '@/shared/types';
 import * as z from 'zod';
 import { clinicToday } from '@/shared/lib/date-utils';
+import { clinicTimeNow } from '../lib/calendar-grid';
 
 type BookingFormValues = z.infer<typeof BookingSchema>;
 type BookingFormInput = Omit<BookingFormValues, 'patientId'> & {
@@ -70,6 +71,27 @@ export const PAST_BOOKING_DATE_ERROR = "O'tgan sanaga qabul yozib bo'lmaydi";
 /** New bookings can't be in the past (backend 400); editing an existing past booking is allowed. */
 export function pastBookingDateError(date: string, isEdit: boolean, today: string = clinicToday()): string | null {
   return !isEdit && !!date && date < today ? PAST_BOOKING_DATE_ERROR : null;
+}
+
+export const PAST_BOOKING_TIME_ERROR = "O'tib ketgan vaqtga qabul yozib bo'lmaydi";
+
+/** Statuses that hold a real upcoming visit — the backend rejects these in the past. */
+const ACTIVE_STATUSES: BookingStatus[] = ['pending', 'confirmed'];
+
+/**
+ * Mirrors the backend: an active (pending/confirmed) booking can't start before now in Tashkent.
+ * Creating: always checked. Editing: only when the date or time was changed (an old booking can still be edited).
+ */
+export function pastBookingTimeError(
+  v: { date?: string; time?: string; status?: BookingStatus },
+  editing: Pick<Booking, 'date' | 'time'> | null,
+  today: string = clinicToday(),
+  nowTime: string = clinicTimeNow(),
+): string | null {
+  if (!v.date || !v.time || !ACTIVE_STATUSES.includes(v.status)) return null;
+  if (editing && editing.date === v.date && editing.time.slice(0, 5) === v.time.slice(0, 5)) return null;
+  const past = v.date < today || (v.date === today && v.time.slice(0, 5) < nowTime);
+  return past ? PAST_BOOKING_TIME_ERROR : null;
 }
 
 /** Cancelling an existing booking through the edit form must collect a reason first (backend requires statusReason). */
@@ -143,6 +165,10 @@ export const BookingForm = ({
   }, [editing, form, open, prefill]);
 
   const today = clinicToday();
+  const nowTime = clinicTimeNow();
+  const [watchedDate, watchedStatus] = form.watch(['date', 'status']);
+  // "now" is the lower bound only for an active booking on today's date
+  const minTime = watchedDate === today && ACTIVE_STATUSES.includes(watchedStatus) ? nowTime : undefined;
   // cancelling via the edit form needs a reason (backend: statusReason required) → ask before saving
   const [pendingCancel, setPendingCancel] = useState<BookingFormValues | null>(null);
   useEffect(() => {
@@ -156,6 +182,11 @@ export const BookingForm = ({
     const dateError = pastBookingDateError(values.date, !!editing, today);
     if (dateError) {
       form.setError('date', { message: dateError });
+      return;
+    }
+    const timeError = pastBookingTimeError(values, editing, today, clinicTimeNow());
+    if (timeError) {
+      form.setError('time', { message: timeError });
       return;
     }
     if (needsCancelReason(editing, values.status)) {
@@ -303,7 +334,7 @@ export const BookingForm = ({
                   <FormItem>
                     <FormLabel>Vaqt <span className="text-destructive">*</span></FormLabel>
                     <FormControl>
-                      <TimePicker value={field.value} onChange={field.onChange} />
+                      <TimePicker min={minTime} value={field.value} onChange={field.onChange} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
