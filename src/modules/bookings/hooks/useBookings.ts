@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import type { BookingPrefill, NewPatientInput } from '../components/BookingForm';
+import type { BookingPrefill } from '../components/BookingForm';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useStore } from '@/store/useStore';
 import { Booking, BookingStatus } from '@/shared/types';
@@ -80,21 +80,7 @@ export const useBookings = () => {
   };
 
   const createMut = useMutation({
-    mutationFn: async ({ body, newPatient }: { body: BookingFormValues; newPatient?: NewPatientInput }) => {
-      let patientId = body.patientId;
-      if (newPatient) {
-        // quick add from the booking form: name + phone only (age unknown, filled in later on the patient card)
-        const created = await patientsApi.create({
-          ...newPatient,
-          age: 0,
-          ageUnknown: true,
-          source: body.source,
-        } as Parameters<typeof patientsApi.create>[0]);
-        patientId = created.id;
-        queryClient.invalidateQueries({ queryKey: queryKeys.patients });
-      }
-      return bookingsApi.create({ ...body, patientId } as Parameters<typeof bookingsApi.create>[0]);
-    },
+    mutationFn: (body: BookingFormValues) => bookingsApi.create(body as Parameters<typeof bookingsApi.create>[0]),
     onSuccess: () => {
       invalidate();
       toast.success('Yangi qabul yaratildi');
@@ -133,7 +119,7 @@ export const useBookings = () => {
   );
 
   const handleSave = useCallback(
-    (data: BookingFormValues, statusReason?: string, newPatient?: NewPatientInput) => {
+    (data: BookingFormValues, statusReason?: string) => {
       if (createMut.isPending || updateMut.isPending) return;
       if (dialog.editingItem) {
         updateMut.mutate(
@@ -148,7 +134,7 @@ export const useBookings = () => {
       } else {
         // keep the form open on errors (time conflict, past date, outside the doctor's schedule)
         // so the user can fix it; the backend message is shown by the global mutation toast
-        createMut.mutate({ body: data, newPatient }, { onSuccess: () => dialog.closeDialog() });
+        createMut.mutate(data, { onSuccess: () => dialog.closeDialog() });
       }
     },
     [dialog, createMut, updateMut],

@@ -1,5 +1,5 @@
-import { PAST_BOOKING_DATE_ERROR, PAST_BOOKING_TIME_ERROR, findPatientMatch, needsCancelReason, pastBookingDateError, pastBookingTimeError } from './BookingForm';
-import { makeBookingFormSchema } from '@/shared/lib/validation';
+import { PAST_BOOKING_DATE_ERROR, PAST_BOOKING_TIME_ERROR, needsCancelReason, pastBookingDateError, pastBookingTimeError } from './BookingForm';
+import { BookingSchema } from '@/shared/lib/validation';
 
 describe('pastBookingDateError', () => {
   it('rejects a new booking before today (backend returns 400)', () => {
@@ -33,36 +33,13 @@ describe('needsCancelReason', () => {
   });
 });
 
-describe('findPatientMatch', () => {
-  const patients = [
-    { id: 'p1', firstName: 'Ali', lastName: 'Valiyev', phone: '+998901112233' },
-    { id: 'p2', firstName: 'Vali', lastName: 'Valiyev', phone: '+998901112233' },
-  ];
-  it('matches the same phone and name (case/space-insensitive)', () => {
-    expect(findPatientMatch(patients, { firstName: ' ali ', lastName: 'VALIYEV', phone: '+998 90 111 22 33' })?.id).toBe('p1');
-  });
-  it('siblings sharing a phone are told apart by name; unknown name = no match', () => {
-    expect(findPatientMatch(patients, { firstName: 'Vali', lastName: 'Valiyev', phone: '+998901112233' })?.id).toBe('p2');
-    expect(findPatientMatch(patients, { firstName: 'Hasan', lastName: 'Valiyev', phone: '+998901112233' })).toBeUndefined();
-    expect(findPatientMatch(patients, { firstName: 'Ali', lastName: 'Valiyev', phone: '+998909999999' })).toBeUndefined();
-  });
-});
-
-describe('makeBookingFormSchema', () => {
+describe('BookingSchema', () => {
   const base = { doctorId: 'd1', date: '2026-07-01', time: '10:00', source: 'walk-in', status: 'pending' } as const;
-  it('create: Familiya, Ism, Telefon and Shifokor are required', () => {
-    const r = makeBookingFormSchema(false).safeParse({ ...base, doctorId: '' });
+  it('a patient picked from the list is required (create and edit alike)', () => {
+    const r = BookingSchema.safeParse({ ...base, patientId: '' });
     expect(r.success).toBe(false);
-    const paths = !r.success ? r.error.issues.map((i) => i.path[0]) : [];
-    expect(paths).toEqual(expect.arrayContaining(['doctorId', 'lastName', 'firstName', 'phone']));
-    expect(makeBookingFormSchema(false).safeParse({ ...base, lastName: 'V', firstName: 'A', phone: '+998901112233' }).success).toBe(true);
-  });
-  it('create: a malformed phone is rejected', () => {
-    expect(makeBookingFormSchema(false).safeParse({ ...base, lastName: 'V', firstName: 'A', phone: '+99890' }).success).toBe(false);
-  });
-  it('edit: the patient is required instead', () => {
-    expect(makeBookingFormSchema(true).safeParse(base).success).toBe(false);
-    expect(makeBookingFormSchema(true).safeParse({ ...base, patientId: 'p1' }).success).toBe(true);
+    expect(!r.success && r.error.issues.map((i) => i.path[0])).toEqual(['patientId']);
+    expect(BookingSchema.safeParse({ ...base, patientId: 'p1' }).success).toBe(true);
   });
 });
 

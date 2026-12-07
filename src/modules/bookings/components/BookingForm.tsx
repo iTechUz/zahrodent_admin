@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CancelReasonDialog } from './BookingStatusDialogs';
 import { PatientNameLabel } from '@/shared/components/PatientNameLabel';
 import { resolvePatientRef } from '@/shared/lib/patient-ref';
@@ -19,9 +19,7 @@ import {
 } from '@/shared/constants';
 import { Booking, Patient, Doctor, BookingSource, BookingStatus } from '@/shared/types';
 import { StatusBadge, SourceBadge } from '@/shared/components/StatusBadge';
-import { BookingSchema, makeBookingFormSchema } from '@/shared/lib/validation';
-import { Input } from '@/components/ui/input';
-import { PhoneInput } from '@/components/ui/phone-input';
+import { BookingSchema } from '@/shared/lib/validation';
 import { doctorSelectOptions } from '@/shared/components/doctorOptions';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Service } from '@/shared/types';
@@ -30,40 +28,11 @@ import { clinicToday } from '@/shared/lib/date-utils';
 import { clinicTimeNow } from '../lib/calendar-grid';
 
 type BookingFormValues = z.infer<typeof BookingSchema>;
-type BookingFormInput = Omit<BookingFormValues, 'patientId'> & {
-  patientId?: string;
-  lastName?: string;
-  firstName?: string;
-  phone?: string;
-};
-
-/** New-patient data typed into the booking form (Familiya, Ism, Telefon). */
-export interface NewPatientInput {
-  firstName: string;
-  lastName: string;
-  phone: string;
-}
-
 /** Prefill for "new booking" (e.g. a clicked calendar slot). */
 export interface BookingPrefill {
   date?: string;
   time?: string;
   doctorId?: string;
-}
-
-const norm = (v: string) => v.trim().toLowerCase().replace(/\s+/g, ' ');
-
-/** An existing patient with the same phone and the same name (siblings may share a phone — they differ by name). */
-export function findPatientMatch(
-  patients: Pick<Patient, 'id' | 'firstName' | 'lastName' | 'phone'>[],
-  input: NewPatientInput,
-): Pick<Patient, 'id' | 'firstName' | 'lastName' | 'phone'> | undefined {
-  return patients.find(
-    (p) =>
-      p.phone.replace(/\D/g, '') === input.phone.replace(/\D/g, '') &&
-      norm(p.firstName) === norm(input.firstName) &&
-      norm(p.lastName) === norm(input.lastName),
-  );
 }
 
 export const PAST_BOOKING_DATE_ERROR = "O'tgan sanaga qabul yozib bo'lmaydi";
@@ -106,7 +75,7 @@ interface BookingFormProps {
   patients: Patient[];
   doctors: Doctor[];
   services: Service[];
-  onSave: (data: BookingFormValues, statusReason?: string, newPatient?: NewPatientInput) => void;
+  onSave: (data: BookingFormValues, statusReason?: string) => void;
   isPending?: boolean;
   /** Date / time / doctor to start a new booking with (clicked calendar slot). */
   prefill?: BookingPrefill | null;
@@ -123,12 +92,7 @@ export const BookingForm = ({
   isPending = false,
   prefill,
 }: BookingFormProps) => {
-  const isEdit = !!editing;
-  const schema = useMemo(() => makeBookingFormSchema(isEdit), [isEdit]);
-  const emptyValues = (): BookingFormInput => ({
-    lastName: '',
-    firstName: '',
-    phone: '',
+  const emptyValues = (): BookingFormValues => ({
     patientId: '',
     doctorId: prefill?.doctorId ?? '',
     serviceId: '',
@@ -138,17 +102,14 @@ export const BookingForm = ({
     status: 'pending',
     notes: '',
   });
-  const form = useForm<BookingFormInput>({
-    resolver: zodResolver(schema),
+  const form = useForm<BookingFormValues>({
+    resolver: zodResolver(BookingSchema),
     defaultValues: emptyValues(),
   });
 
   useEffect(() => {
     if (editing) {
       form.reset({
-        lastName: '',
-        firstName: '',
-        phone: '',
         patientId: editing.patientId,
         doctorId: editing.doctorId,
         serviceId: editing.serviceId || '',
@@ -175,9 +136,7 @@ export const BookingForm = ({
     if (!open) setPendingCancel(null);
   }, [open]);
 
-  const handleSubmit = (input: BookingFormInput) => {
-    const { lastName = '', firstName = '', phone = '', patientId = '', ...rest } = input;
-    const values: BookingFormValues = { ...rest, patientId };
+  const handleSubmit = (values: BookingFormValues) => {
     // backend rejects new bookings in the past (400) — catch it before the request
     const dateError = pastBookingDateError(values.date, !!editing, today);
     if (dateError) {
@@ -193,14 +152,7 @@ export const BookingForm = ({
       setPendingCancel(values);
       return;
     }
-    if (editing) {
-      onSave(values);
-      return;
-    }
-    const typed: NewPatientInput = { firstName: firstName.trim(), lastName: lastName.trim(), phone };
-    const match = findPatientMatch(patients, typed);
-    if (match) onSave({ ...values, patientId: match.id });
-    else onSave(values, undefined, typed);
+    onSave(values);
   };
 
   return (
@@ -211,68 +163,25 @@ export const BookingForm = ({
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 pt-4">
-            {isEdit ? (
-              <FormField
-                control={form.control}
-                name="patientId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Bemor <span className="text-destructive">*</span></FormLabel>
-                    <FormControl>
-                      <SearchableSelect
-                        options={patients.map(p => ({ value: p.id, label: `${p.firstName} ${p.lastName} (${p.phone})` }))}
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        placeholder="Bemorni tanlang"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            ) : (
-              <>
-                <FormField
-                  control={form.control}
-                  name="lastName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Familiya <span className="text-destructive">*</span></FormLabel>
-                      <FormControl>
-                        <Input placeholder="Valiyev" autoComplete="off" {...field} value={field.value ?? ''} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="firstName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Ism <span className="text-destructive">*</span></FormLabel>
-                      <FormControl>
-                        <Input placeholder="Ali" autoComplete="off" {...field} value={field.value ?? ''} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="phone"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Telefon raqam <span className="text-destructive">*</span></FormLabel>
-                      <FormControl>
-                        <PhoneInput value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </>
-            )}
+            <FormField
+              control={form.control}
+              name="patientId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Bemor <span className="text-destructive">*</span></FormLabel>
+                  <FormControl>
+                    <SearchableSelect
+                      options={patients.map(p => ({ value: p.id, label: `${p.firstName} ${p.lastName} (${p.phone})` }))}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      placeholder="Bemorni tanlang"
+                      emptyText="Bemor topilmadi. Avval «Bemorlar» bo'limida qo'shing."
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}
