@@ -21,8 +21,29 @@ export function normalizePhoneChunk(chunk: string): string {
   return chunk;
 }
 
+/** "+998 " — the fixed part of the mask the caret never goes into. */
+const PREFIX_LENGTH = 5;
+
+/**
+ * Where the caret may sit in the masked value: after the "+998 " prefix and no further than the
+ * typed digits (never inside the "__ ___ __ __" placeholder), so typing always continues the number.
+ */
+export function clampPhoneCaret(masked: string, pos: number): number {
+  const firstBlank = masked.indexOf("_");
+  const filledEnd = Math.max(PREFIX_LENGTH, firstBlank === -1 ? masked.length : firstBlank);
+  return Math.min(Math.max(pos, PREFIX_LENGTH), filledEnd);
+}
+
 export const PhoneInput = React.forwardRef<HTMLInputElement, PhoneInputProps>(
-  ({ className, onChange, value, ...props }, ref) => {
+  ({ className, onChange, value, onFocus, onClick, ...props }, ref) => {
+    // runs after the browser (click) and IMask have placed the caret; a drag-selection is left alone
+    const fixCaret = (el: HTMLInputElement) => {
+      setTimeout(() => {
+        if (document.activeElement !== el || el.selectionStart !== el.selectionEnd) return;
+        const pos = clampPhoneCaret(el.value, el.selectionStart ?? 0);
+        if (pos !== el.selectionStart) el.setSelectionRange(pos, pos);
+      });
+    };
     return (
       <IMaskInput
         mask="+{998} 00 000 00 00"
@@ -42,6 +63,14 @@ export const PhoneInput = React.forwardRef<HTMLInputElement, PhoneInputProps>(
           }
         }}
         inputRef={ref}
+        onFocus={(e: React.FocusEvent<HTMLInputElement>) => {
+          fixCaret(e.currentTarget);
+          onFocus?.(e);
+        }}
+        onClick={(e: React.MouseEvent<HTMLInputElement>) => {
+          fixCaret(e.currentTarget);
+          onClick?.(e);
+        }}
         className={cn(
           "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
           className

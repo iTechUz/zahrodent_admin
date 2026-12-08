@@ -1,10 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { CancelReasonDialog } from './BookingStatusDialogs';
 import { PatientNameLabel } from '@/shared/components/PatientNameLabel';
 import { resolvePatientRef } from '@/shared/lib/patient-ref';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
+import { TimePicker } from '@/components/ui/time-picker';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -18,18 +20,67 @@ import {
 import { Booking, Patient, Doctor, BookingSource, BookingStatus } from '@/shared/types';
 import { StatusBadge, SourceBadge } from '@/shared/components/StatusBadge';
 import { BookingSchema } from '@/shared/lib/validation';
+import { doctorSelectOptions } from '@/shared/components/doctorOptions';
 import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Service } from '@/shared/types';
 import * as z from 'zod';
 import { clinicToday } from '@/shared/lib/date-utils';
+import { clinicTimeNow } from '../lib/calendar-grid';
 
 type BookingFormValues = z.infer<typeof BookingSchema>;
+/** Prefill for "new booking" (e.g. a clicked calendar slot). */
+export interface BookingPrefill {
+  date?: string;
+  time?: string;
+  doctorId?: string;
+}
 
 export const PAST_BOOKING_DATE_ERROR = "O'tgan sanaga qabul yozib bo'lmaydi";
 
 /** New bookings can't be in the past (backend 400); editing an existing past booking is allowed. */
 export function pastBookingDateError(date: string, isEdit: boolean, today: string = clinicToday()): string | null {
   return !isEdit && !!date && date < today ? PAST_BOOKING_DATE_ERROR : null;
+}
+
+export const PAST_BOOKING_TIME_ERROR = "O'tib ketgan vaqtga qabul yozib bo'lmaydi";
+
+/** Statuses that hold a real upcoming visit — the backend rejects these in the past. */
+const ACTIVE_STATUSES: BookingStatus[] = ['pending', 'confirmed'];
+
+/**
+ * Mirrors the backend: an active (pending/confirmed) booking can't start before now in Tashkent.
+ * Creating: always checked. Editing: only when the date or time was changed (an old booking can still be edited).
+ */
+export function pastBookingTimeError(
+  v: { date?: string; time?: string; status?: BookingStatus },
+  editing: Pick<Booking, 'date' | 'time'> | null,
+  today: string = clinicToday(),
+  nowTime: string = clinicTimeNow(),
+): string | null {
+  if (!v.date || !v.time || !ACTIVE_STATUSES.includes(v.status)) return null;
+  if (editing && editing.date === v.date && editing.time.slice(0, 5) === v.time.slice(0, 5)) return null;
+  const past = v.date < today || (v.date === today && v.time.slice(0, 5) < nowTime);
+  return past ? PAST_BOOKING_TIME_ERROR : null;
+}
+
+/**
+ * Doctor to select when a patient is picked: the patient's assigned doctor (set in the Bemorlar form),
+ * if that doctor is still in the list. A doctor that came from a clicked calendar slot is kept.
+ */
+export function assignedDoctorFor(
+  patientId: string,
+  patients: Pick<Patient, 'id' | 'assignedDoctorId'>[],
+  doctors: Pick<Doctor, 'id'>[],
+  slotDoctorId?: string,
+): string | null {
+  if (slotDoctorId) return null;
+  const doctorId = patients.find((p) => p.id === patientId)?.assignedDoctorId;
+  return doctorId && doctors.some((d) => d.id === doctorId) ? doctorId : null;
+}
+
+/** Cancelling an existing booking through the edit form must collect a reason first (backend requires statusReason). */
+export function needsCancelReason(editing: Pick<Booking, 'status'> | null, nextStatus: BookingStatus): boolean {
+  return !!editing && editing.status !== 'cancelled' && nextStatus === 'cancelled';
 }
 
 interface BookingFormProps {
@@ -39,7 +90,10 @@ interface BookingFormProps {
   patients: Patient[];
   doctors: Doctor[];
   services: Service[];
-  onSave: (data: BookingFormValues) => void;
+  onSave: (data: BookingFormValues, statusReason?: string) => void;
+  isPending?: boolean;
+  /** Date / time / doctor to start a new booking with (clicked calendar slot). */
+  prefill?: BookingPrefill | null;
 }
 
 export const BookingForm = ({ 
@@ -49,20 +103,23 @@ export const BookingForm = ({
   patients, 
   doctors, 
   services,
-  onSave 
+  onSave,
+  isPending = false,
+  prefill,
 }: BookingFormProps) => {
+  const emptyValues = (): BookingFormValues => ({
+    patientId: '',
+    doctorId: prefill?.doctorId ?? '',
+    serviceId: '',
+    date: prefill?.date ?? '',
+    time: prefill?.time ?? '',
+    source: 'walk-in',
+    status: 'pending',
+    notes: '',
+  });
   const form = useForm<BookingFormValues>({
     resolver: zodResolver(BookingSchema),
-    defaultValues: {
-      patientId: '',
-      doctorId: '',
-      serviceId: '',
-      date: '',
-      time: '',
-      source: 'walk-in',
-      status: 'pending',
-      notes: '',
-    },
+    defaultValues: emptyValues(),
   });
 
   useEffect(() => {
@@ -78,26 +135,41 @@ export const BookingForm = ({
         notes: editing.notes || '',
       });
     } else {
-      form.reset({
-        patientId: '',
-        doctorId: '',
-        serviceId: '',
-        date: '',
-        time: '',
-        source: 'walk-in',
-        status: 'pending',
-        notes: '',
-      });
+      form.reset(emptyValues());
     }
-  }, [editing, form, open]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- emptyValues only reads `prefill`
+  }, [editing, form, open, prefill]);
 
   const today = clinicToday();
+  const nowTime = clinicTimeNow();
+  const [watchedDate, watchedStatus] = form.watch(['date', 'status']);
+  // "now" is the lower bound only for an active booking on today's date
+  const minTime = watchedDate === today && ACTIVE_STATUSES.includes(watchedStatus) ? nowTime : undefined;
+  const pickPatient = (patientId: string) => {
+    form.setValue('patientId', patientId, { shouldValidate: form.formState.isSubmitted });
+    const doctorId = assignedDoctorFor(patientId, patients, doctors, editing ? undefined : prefill?.doctorId);
+    if (doctorId) form.setValue('doctorId', doctorId, { shouldValidate: form.formState.isSubmitted });
+  };
+  // cancelling via the edit form needs a reason (backend: statusReason required) → ask before saving
+  const [pendingCancel, setPendingCancel] = useState<BookingFormValues | null>(null);
+  useEffect(() => {
+    if (!open) setPendingCancel(null);
+  }, [open]);
 
   const handleSubmit = (values: BookingFormValues) => {
     // backend rejects new bookings in the past (400) — catch it before the request
     const dateError = pastBookingDateError(values.date, !!editing, today);
     if (dateError) {
       form.setError('date', { message: dateError });
+      return;
+    }
+    const timeError = pastBookingTimeError(values, editing, today, clinicTimeNow());
+    if (timeError) {
+      form.setError('time', { message: timeError });
+      return;
+    }
+    if (needsCancelReason(editing, values.status)) {
+      setPendingCancel(values);
       return;
     }
     onSave(values);
@@ -121,8 +193,9 @@ export const BookingForm = ({
                     <SearchableSelect
                       options={patients.map(p => ({ value: p.id, label: `${p.firstName} ${p.lastName} (${p.phone})` }))}
                       value={field.value}
-                      onValueChange={field.onChange}
+                      onValueChange={pickPatient}
                       placeholder="Bemorni tanlang"
+                      emptyText="Bemor topilmadi. Avval «Bemorlar» bo'limida qo'shing."
                     />
                   </FormControl>
                   <FormMessage />
@@ -138,7 +211,7 @@ export const BookingForm = ({
                   <FormLabel>Shifokor <span className="text-destructive">*</span></FormLabel>
                   <FormControl>
                     <SearchableSelect
-                      options={doctors.map(d => ({ value: d.id, label: `${d.firstName} ${d.lastName} (${d.specialty})` }))}
+                      options={doctorSelectOptions(doctors)}
                       value={field.value}
                       onValueChange={field.onChange}
                       placeholder="Shifokorni tanlang"
@@ -176,7 +249,7 @@ export const BookingForm = ({
                   <FormItem>
                     <FormLabel>Sana <span className="text-destructive">*</span></FormLabel>
                     <FormControl>
-                      <Input type="date" min={editing ? undefined : today} {...field} />
+                      <DatePicker min={editing ? undefined : today} value={field.value} onChange={field.onChange} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -190,7 +263,7 @@ export const BookingForm = ({
                   <FormItem>
                     <FormLabel>Vaqt <span className="text-destructive">*</span></FormLabel>
                     <FormControl>
-                      <Input type="time" {...field} />
+                      <TimePicker min={minTime} value={field.value} onChange={field.onChange} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -260,12 +333,20 @@ export const BookingForm = ({
               )}
             />
 
-            <Button type="submit" className="w-full">
+            <Button type="submit" className="w-full" disabled={isPending}>
               {editing ? "Yangilash" : "Yaratish"}
             </Button>
           </form>
         </Form>
       </DialogContent>
+      <CancelReasonDialog
+        open={!!pendingCancel}
+        onOpenChange={(o) => !o && setPendingCancel(null)}
+        onConfirm={(reason) => {
+          if (pendingCancel) onSave(pendingCancel, reason);
+          setPendingCancel(null);
+        }}
+      />
     </Dialog>
   );
 };

@@ -15,6 +15,8 @@ export const PatientSchema = z.object({
   lastName: requiredString('Familiya'),
   phone: phoneSchema,
   age: positiveNumber('Yosh').pipe(z.number().max(120, "Yosh 120 dan oshmasligi kerak")),
+  /** optional: sent together with the derived age when the form collects a birth year */
+  birthYear: z.number().int().optional(),
   // optional: filled in later (quick create only needs name, phone, age, workplace)
   address: z.union([z.literal(''), z.string().min(3, "Manzil kamida 3 ta belgidan iborat bo'lishi kerak")]).optional(),
   workplace: requiredString('Ish joyi'),
@@ -23,12 +25,10 @@ export const PatientSchema = z.object({
   notes: z.string().optional(),
 });
 
-/** Quick-create / edit dialog: one "Ism Familya" input + birth year (stored as age). */
+/** Quick-create / edit dialog: separate Familiya and Ism inputs + birth year (stored as age). */
 export const PatientDialogSchema = z.object({
-  fullName: z
-    .string()
-    .trim()
-    .refine((v) => v.split(/\s+/).filter(Boolean).length >= 2, 'Ism va familiyani kiriting'),
+  lastName: z.string().trim().min(1, 'Familiya kiritilishi shart'),
+  firstName: z.string().trim().min(1, 'Ism kiritilishi shart'),
   phone: phoneSchema,
   birthYear: z.preprocess(
     (val) => (val === '' || val === null || val === undefined ? undefined : Number(val)),
@@ -85,6 +85,8 @@ export const DoctorSchema = z
     lastName: requiredString('Familiya'),
     specialty: requiredString('Mutaxassislik'),
     phone: phoneSchema,
+    /** photo URL on the CDN ('' = none / removed) */
+    avatar: z.string().optional(),
     password: z.string().min(6, "Kamida 6 ta belgi").optional().or(z.literal('')),
     /** Haftalik jadval (7 kun) — kartadagi katakchalar bilan mos */
     schedule: z.array(doctorScheduleSlotSchema).length(7),
