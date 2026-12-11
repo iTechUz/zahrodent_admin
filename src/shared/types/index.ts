@@ -195,7 +195,10 @@ export interface DoctorEfficiencyStats {
   specialty: string;
   totalBookings: number;
   totalVisits: number;
+  /** treated: distinct patients with a completed visit */
   uniquePatients?: number;
+  /** assigned: patients whose assigned doctor is this one (current, not period-bound) */
+  assignedPatients?: number;
   totalRevenue: number;
   conversionRate: number;
   avgCheck: number;

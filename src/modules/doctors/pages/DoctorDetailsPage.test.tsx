@@ -60,7 +60,7 @@ describe('DoctorDetailsPage', () => {
     await screen.findByText(/500[\s\u00a0,.]?000/);
     expect(statValue('Tashriflar')).toContain('8');
     expect(statValue("O'rtacha chek")).toMatch(/500[\s\u00a0,.]?000/);
-    expect(statValue('Jami bemorlar')).toContain('5');
+    expect(statValue('Davolangan bemorlar')).toContain('5');
   });
 
   it('recent visits show the patient name and a translated status', async () => {

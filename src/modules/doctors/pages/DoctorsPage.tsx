@@ -201,7 +201,8 @@ function DoctorsPageContent() {
                   </SortableTableHead>
                   <TableHead>Telefon</TableHead>
                   <TableHead>Ish kunlari</TableHead>
-                  <TableHead className="text-right" title="Noyob bemorlar soni">Bemorlar</TableHead>
+                  <TableHead className="text-right" title="Shu shifokorga biriktirilgan bemorlar soni">Biriktirilgan</TableHead>
+                  <TableHead className="text-right" title="Shu shifokorda yakunlangan tashrifi bo'lgan noyob bemorlar soni">Davolangan</TableHead>
                   <TableHead className="text-right" title="Yakunlangan tashriflar bo'yicha hisoblangan summa (kassaga tushganidan farq qilishi mumkin)">Hisoblangan</TableHead>
                   <TableHead className="w-[80px]"></TableHead>
                 </TableRow>
@@ -233,6 +234,9 @@ function DoctorsPageContent() {
                             </Badge>
                           ))}
                         </div>
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
+                        {eff?.assignedPatients || 0}
                       </TableCell>
                       <TableCell className="text-right font-medium">
                         {eff?.uniquePatients || 0}

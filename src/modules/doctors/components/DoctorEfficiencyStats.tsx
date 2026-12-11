@@ -67,7 +67,7 @@ export function DoctorEfficiencyStats() {
               <div className="grid grid-cols-3 gap-3">
                 <StatMini 
                   icon={<Users className="w-3.5 h-3.5" />} 
-                  label="Bemorlar" 
+                  label="Davolangan" 
                   value={doctor.uniquePatients ?? 0} 
                 />
                 <StatMini 
