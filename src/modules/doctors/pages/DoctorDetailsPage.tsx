@@ -184,7 +184,7 @@ function DoctorDetailsContent() {
       {can('doctors.efficiency') && (
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <StatCard 
-          title="Jami bemorlar"
+          title="Davolangan bemorlar"
           value={doctorEfficiency?.uniquePatients || 0}
           icon={<Users className="w-5 h-5 text-primary" />}
           trend="Noyob bemorlar"

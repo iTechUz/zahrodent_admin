@@ -78,7 +78,7 @@ export function assignedDoctorFor(
   return doctorId && doctors.some((d) => d.id === doctorId) ? doctorId : null;
 }
 
-/** Cancelling an existing booking through the edit form must collect a reason first (backend requires statusReason). */
+/** Cancelling an existing booking through the edit form asks for an (optional) reason first. */
 export function needsCancelReason(editing: Pick<Booking, 'status'> | null, nextStatus: BookingStatus): boolean {
   return !!editing && editing.status !== 'cancelled' && nextStatus === 'cancelled';
 }
@@ -150,7 +150,7 @@ export const BookingForm = ({
     const doctorId = assignedDoctorFor(patientId, patients, doctors, editing ? undefined : prefill?.doctorId);
     if (doctorId) form.setValue('doctorId', doctorId, { shouldValidate: form.formState.isSubmitted });
   };
-  // cancelling via the edit form needs a reason (backend: statusReason required) → ask before saving
+  // cancelling via the edit form offers an optional reason → ask before saving
   const [pendingCancel, setPendingCancel] = useState<BookingFormValues | null>(null);
   useEffect(() => {
     if (!open) setPendingCancel(null);

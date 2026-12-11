@@ -40,6 +40,8 @@ export const useBookings = () => {
       startDate: mtd.startDate,
       endDate: mtd.endDate
     },
+    // earliest first (date → time); the backend's own default is newest first
+    initialSort: { sortBy: 'date', order: 'asc' },
     perPage: 10,
   });
 
