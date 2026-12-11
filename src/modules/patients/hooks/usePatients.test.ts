@@ -57,7 +57,7 @@ afterEach(() => {
 
 describe('usePatients', () => {
   describe('list', () => {
-    it('requests page 0 / limit 10 with only the source=all filter (no default date range)', async () => {
+    it('requests page 0 / limit 10 with source=all and today as the default date range', async () => {
       api.list.mockResolvedValue(paginated([patient], 23));
       const { result } = setup();
       await waitFor(() => expect(result.current.patients).toEqual([patient]));
@@ -66,6 +66,8 @@ describe('usePatients', () => {
         limit: 10,
         search: '',
         source: 'all',
+        startDate: '2026-06-17',
+        endDate: '2026-06-17',
       });
       expect(result.current.totalPatients).toBe(23);
       expect(result.current.totalPages).toBe(3);

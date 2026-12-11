@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { patientsApi, doctorsApi, type PatientUpdatePayload } from '@/lib/api/endpoints';
 import { fetchAllPages } from '@/lib/api/helpers';
 import { queryKeys } from '@/lib/api/query-keys';
+import { clinicToday } from '@/shared/lib/date-utils';
 
 
 type PatientFormValues = z.infer<typeof PatientSchema>;
@@ -26,8 +27,9 @@ export const usePatients = () => {
   >({
     queryKey: queryKeys.patients,
     fetchFn: (params) => patientsApi.list(params),
-    // No default date range: it is by registration date and hid every older patient
-    initialFilters: { source: 'all' },
+    // Default to today (registration date): loading every patient at once gets slow as the list grows.
+    // "Barcha vaqt" in the period select still shows everyone.
+    initialFilters: { source: 'all', startDate: clinicToday(), endDate: clinicToday() },
     perPage: 10,
   });
 

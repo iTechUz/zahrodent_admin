@@ -36,6 +36,10 @@ import { patientAge } from '@/shared/lib/patient-age';
 import { DateRangeFilter } from '@/shared/components/DateRangeFilter';
 import { normalizeSearch } from '@/shared/lib/formatters';
 
+/** Assigned doctor's name, or a note that none is assigned. */
+const doctorLabel = (p: Patient) =>
+  p.assignedDoctor ? `Dr. ${p.assignedDoctor.firstName} ${p.assignedDoctor.lastName}` : 'Shifokor biriktirilmagan';
+
 function PatientsPageContent() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -101,7 +105,7 @@ function PatientsPageContent() {
     { header: 'Telefon', accessor: 'phone' },
     { 
       header: 'Shifokor', 
-      accessor: (p) => p.assignedDoctor ? `Dr. ${p.assignedDoctor.firstName} ${p.assignedDoctor.lastName}` : '—'
+      accessor: (p) => doctorLabel(p)
     },
     { 
       header: 'Balans', 
@@ -139,7 +143,7 @@ function PatientsPageContent() {
         'Telefon': p.phone,
         'Manba': BOOKING_SOURCE_LABELS[p.source as keyof typeof BOOKING_SOURCE_LABELS] || p.source,
         'Balans': p.balance || 0,
-        'Shifokor': p.assignedDoctor ? `Dr. ${p.assignedDoctor.firstName} ${p.assignedDoctor.lastName}` : '—',
+        'Shifokor': doctorLabel(p),
         "Ro'yxatdan o'tgan sana": p.createdAt
       }));
 
