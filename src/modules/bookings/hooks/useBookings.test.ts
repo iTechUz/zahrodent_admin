@@ -52,7 +52,7 @@ afterEach(() => vi.useRealTimers());
 
 describe('useBookings', () => {
   describe('queries', () => {
-    it('lists bookings with MTD range and "all" status/source filters', async () => {
+    it('lists bookings with MTD range and "all" status/source filters, earliest first', async () => {
       bookings.list.mockResolvedValue(paginated([booking], 1));
       const { result } = setup();
       await waitFor(() => expect(result.current.bookings).toEqual([booking]));
@@ -65,6 +65,8 @@ describe('useBookings', () => {
         dateRange: 'month',
         startDate: '2026-06-01',
         endDate: '2026-06-30',
+        sortBy: 'date',
+        order: 'asc',
       });
       expect(result.current.totalBookings).toBe(1);
       expect(result.current.totalPages).toBe(1);
